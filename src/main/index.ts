@@ -1,11 +1,16 @@
 // Has to stay the first import - see bootstrap.ts.
 import './bootstrap'
 import { app, BrowserWindow } from 'electron'
+import { startProcessLog } from './diagnostics/processEvents'
 import { registerIpcHandlers } from './ipc/handlers'
 import { serveLocalFiles } from './protocol/localFileProtocol'
 import { migrateLegacyStoreFiles } from './store/appState'
 import { startPeriodicWarmup, warmupWindow } from './services/warmup'
 import { createMainWindow } from './window/mainWindow'
+
+// Before anything else starts, so the log also covers a child process that
+// dies while the app is starting.
+startProcessLog()
 
 void app.whenReady().then(() => {
   serveLocalFiles()

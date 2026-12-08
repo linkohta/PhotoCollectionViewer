@@ -4,6 +4,7 @@
 // either has no effect or is rejected.
 import { app } from 'electron'
 import { cpus } from 'os'
+import { startCrashReporter } from './diagnostics/crashReports'
 import { registerLocalFileScheme } from './protocol/localFileProtocol'
 
 // Must run before app.whenReady() - Chromium resolves the userData path (and
@@ -20,6 +21,11 @@ const e2eUserDataDir = process.env['PCV_USER_DATA_DIR']
 if (e2eUserDataDir && !app.isPackaged) {
   app.setPath('userData', e2eUserDataDir)
 }
+
+// After the userData switch above, so the crash dumps go to the same profile.
+// Processes started before this are not watched, so it comes before anything
+// that could start one.
+startCrashReporter()
 
 // Silences a benign but noisy Windows warning ("Unable to create cache" /
 // "Gpu Cache Creation failed: -2") that shows up when electron-vite's dev
