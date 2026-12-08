@@ -4,6 +4,7 @@ import { TabBar } from './components/TabBar'
 import { TabContent } from './components/TabContent'
 import { clearImagePreloadCache } from './utils/imagePreload'
 import { installViewerKeyboardListener } from './utils/viewerKeyboard'
+import { tabShortcutOf } from './utils/tabShortcuts'
 import { toUserMessage } from './utils/errorMessage'
 import { useTabs } from './hooks/useTabs'
 import { useSessionPersistence } from './hooks/useSessionPersistence'
@@ -66,15 +67,22 @@ export default function App(): JSX.Element {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 't') {
-        event.preventDefault()
+      const shortcut = tabShortcutOf(event)
+      if (!shortcut) return
+      // Every time, including the repeats of a held-down key, so Ctrl+W never
+      // reaches the default menu that would close the whole app.
+      event.preventDefault()
+      if (shortcut === 'restoreClosedTab') {
         void restoreClosedTab()
+        return
       }
+      // One tab per press: holding Ctrl+W down doesn't close tab after tab.
+      if (!event.repeat) closeTab(activeTabId)
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [restoreClosedTab])
+  }, [activeTabId, closeTab, restoreClosedTab])
 
   const handleSelectTab = useCallback(
     (tabId: string) => {

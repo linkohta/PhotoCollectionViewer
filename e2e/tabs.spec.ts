@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { ElectronApplication, Page } from '@playwright/test'
 import { ROOT_COUNT_LABEL } from './support/environment'
 import { expect, test } from './support/test'
 
@@ -11,6 +11,60 @@ const measureTabBar = async (window: Page): Promise<{ widths: number[]; scrolls:
     .locator('.tab-item')
     .evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().width)),
   scrolls: await window.locator('.tab-list').evaluate((list) => list.scrollWidth > list.clientWidth)
+})
+
+// Sends a key the way the keyboard does, through the window's menu shortcuts
+// too (Playwright's keyboard goes straight to the page and skips them).
+// repeats adds that many auto-repeated presses, as when the key is held down.
+const pressInWindow = (
+  electronApp: ElectronApplication,
+  keyCode: string,
+  modifiers: ('control' | 'shift')[],
+  repeats = 0
+): Promise<void> =>
+  electronApp.evaluate(
+    ({ BrowserWindow }, key) => {
+      const webContents = BrowserWindow.getAllWindows()[0]!.webContents
+      webContents.sendInputEvent({
+        type: 'keyDown',
+        keyCode: key.keyCode,
+        modifiers: key.modifiers
+      })
+      for (let i = 0; i < key.repeats; i++) {
+        const modifiers = [...key.modifiers, 'isautorepeat' as const]
+        webContents.sendInputEvent({ type: 'keyDown', keyCode: key.keyCode, modifiers })
+      }
+      webContents.sendInputEvent({ type: 'keyUp', keyCode: key.keyCode, modifiers: key.modifiers })
+    },
+    { keyCode, modifiers, repeats }
+  )
+
+test('closes the active tab with Ctrl+W instead of the whole app', async ({ app }) => {
+  const { electronApp, window } = app
+  const tabs = window.locator('.tab-item')
+  const activeTitle = window.locator('.tab-item.active .tab-title')
+  await window.locator('.tab-new').click()
+  await window.locator('.tab-new').click()
+  await expect(tabs).toHaveCount(3)
+
+  // Held down, it still closes only one tab.
+  await pressInWindow(electronApp, 'W', ['control'], 3)
+  await expect(tabs).toHaveCount(2)
+  await pressInWindow(electronApp, 'W', ['control'])
+  await expect(tabs).toHaveCount(1)
+  await expect(activeTitle).toHaveText('library')
+
+  // The last tab gives way to an empty one; the window stays open.
+  await pressInWindow(electronApp, 'W', ['control'])
+  await expect(activeTitle).toHaveText('新しいタブ')
+  const windowCount = await electronApp.evaluate(
+    ({ BrowserWindow }) => BrowserWindow.getAllWindows().length
+  )
+  expect(windowCount).toBe(1)
+
+  await pressInWindow(electronApp, 'T', ['control', 'shift'])
+  await expect(activeTitle).toHaveText('library')
+  await expect(window.locator('.image-count')).toHaveText(ROOT_COUNT_LABEL)
 })
 
 test('opens and closes tabs, and brings a closed tab back with Ctrl+Shift+T', async ({ app }) => {
