@@ -49,6 +49,7 @@ CI（`.github/workflows/ci.yml`、windows-latest）が PR と `master` への pu
 - **お気に入りフォルダ**: 登録・左クリックでアクティブタブに開く・右クリックで新規タブ
 - **設定の永続化**: `app-state.json`（`session` / `windowState` / `favorites` / `confirmations`）を Electron の `userData` フォルダに保存（開発時はプロジェクトルート）。**実行ファイルと同じインストールディレクトリには保存しない**——アップデートインストールで設定が消える不具合が過去にあったため。旧バージョンの保存先からは初回起動時に自動移行する。書き込みは一時ファイル経由のアトミックな方式（`main/utils/atomicWrite.ts`）。JSON として解析できないファイルは `app-state.corrupt-<日時>.json` に退避してから既定値で起動し、存在するのに読めないファイルは上書きしない（設定が既定値で上書きされて消える不具合が過去にあったため）。
 - **設定のインポート/エクスポート**: サイドバーから `app-state.json` の内容をファイルとして書き出し/取り込みできる。インポート後は反映のためウィンドウを再読み込みする（`app.relaunch()` は electron-vite の開発時プロセス管理と衝突して失敗するため使わない）。
+- **診断情報**: アプリが突然消えたときに、落ちたのか（クラッシュ）、ウィンドウが閉じられたのかを後から見分けられるよう、`userData` に終了理由のログ（`logs/process.log`。開発時と E2E は `process-dev.log`）とクラッシュダンプ（`Crashpad/reports/`）を残す。どこにも送信しない。Electron はクラッシュレポーターを始めないとダンプを残さず、落ちても何の手がかりも残らなかったため。
 
 詳細な操作方法（キーボードショートカット、マウス操作）は [README.md](./README.md) を参照。
 
@@ -57,8 +58,9 @@ CI（`.github/workflows/ci.yml`、windows-latest）が PR と `master` への pu
 Electron の 3プロセス構成（`electron-vite` でビルド、`electron-builder` でパッケージング）:
 
 - `src/main/` — メインプロセス（Node.js）
-  - `index.ts` — エントリポイント。アプリのライフサイクルの配線（準備完了後のプロトコル・IPC・ウィンドウの開始、起動時の設定移行の呼び出し）だけを置く
-  - `bootstrap.ts` — アプリの準備完了前に済ませる必要がある設定（`setName`、E2E 用の userData の切り替え、Chromium のスイッチ、libuv のスレッドプール、スキームの特権登録）。**`index.ts` の最初の import から外さない**（後から設定しても効かないものがあるため）
+  - `index.ts` — エントリポイント。アプリのライフサイクルの配線（終了理由のログの開始、準備完了後のプロトコル・IPC・ウィンドウの開始、起動時の設定移行の呼び出し）だけを置く
+  - `bootstrap.ts` — アプリの準備完了前に済ませる必要がある設定（`setName`、E2E 用の userData の切り替え、クラッシュレポーターの開始、Chromium のスイッチ、libuv のスレッドプール、スキームの特権登録）。**`index.ts` の最初の import から外さない**（後から設定しても効かないものがあるため）
+  - `diagnostics/` — `crashReports.ts`（クラッシュレポーターを送信なしで始め、ダンプを `userData/Crashpad` に置く。E2E のダンプも一時プロフィールに入るよう、userData の切り替えのあとで呼ぶ）、`processLog.ts`（ログの書き込みと 256 KB での `.old` への切り替え、前回の実行が終了の記録なしで終わったかの判定）、`processEvents.ts`（記録するイベントの配線と文面: 起動・終了・ウィンドウを閉じた・応答なし・子プロセスやレンダラーの異常終了・メインプロセスの未処理の例外。例外は `uncaughtExceptionMonitor` で見るだけで、Electron の既定の処理は変えない）
   - `window/` — `mainWindow.ts`（メインウィンドウの生成。レンダラーは sandbox で動かす）、`navigation.ts`（既定のブラウザで開いてよい URL を http/https に限る判定と、ページ遷移を同じページの再読み込みだけに限る判定。ファイルをウィンドウへドロップしたときなどにアプリの画面が置き換わるのを防ぐ）
   - `protocol/` — `local-file://` カスタムプロトコル。`localFileProtocol.ts`（`fs` でファイルを読んで返す。動画のシーク用に Range にも応じる）、`rangeRequest.ts`（Range ヘッダーの解析）
   - `ipc/handlers.ts` — `ipcMain.handle` の配線のみ。実処理は `services/` や `store/` に委譲する
