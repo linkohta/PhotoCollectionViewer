@@ -116,24 +116,6 @@ Firefox のタブグループと同じように、タブを名前と色の付い
 
 ログの最後が `window closing` → `quit: exit code 0` なら、ウィンドウが閉じられて正常に終了しています（× ボタンや `Alt+F4` など）。終了の記録が無く、`Crashpad\reports` にダンプがあれば、アプリが落ちています。
 
-## 開発
-
-```bash
-npm install
-npm run dev
-npm run check   # lint・フォーマット・型チェック・テストをまとめて実行
-npm run test:e2e   # 実際のアプリを起動して画面の操作を確認（E2E）
-```
-
-## ビルド
-
-```bash
-npm run build
-npm start
-```
-
-ビルド後、`release/` にインストーラー `PhotoCollectionViewer-Setup-<バージョン>.exe` が生成されます。`npm start` は、インストーラーを作らずにビルドしたアプリを起動します。
-
 ## 操作
 
 ### マウス操作
@@ -188,36 +170,9 @@ npm start
 | Ctrl+W | 表示中のタブを閉じる（押し続けても閉じるのは 1 つだけ） |
 | Ctrl+Shift+T | 閉じたタブ（グループごと閉じたものはグループごと）を復元 |
 
-## 技術スタック
+## 開発
 
-- Electron
-- React + TypeScript
-- electron-vite
-- adm-zip（ZIP 解凍）
-
-## プロジェクト構成（主要ファイル）
-
-| パス | 役割 |
-|------|------|
-| `src/main/index.ts` | メインプロセスのエントリポイント |
-| `src/main/diagnostics/` | クラッシュダンプの保存と、終了理由のログ（`logs\process.log`） |
-| `src/main/protocol/localFileProtocol.ts` | `local-file` プロトコル（画像・動画の配信） |
-| `src/main/ipc/handlers.ts` | IPC（フォルダ読み込み、ZIP、セッション、お気に入り等） |
-| `src/main/utils/zipArchive.ts` | ZIP 解凍（同名フォルダ平坦化、パストラバーサル対策） |
-| `src/main/store/session.ts` | セッション永続化 |
-| `src/main/store/windowState.ts` | ウィンドウサイズ永続化 |
-| `src/main/store/favorites.ts` | お気に入り永続化 |
-| `src/main/store/appRoot.ts` | 設定ファイルの保存先（`userData`、開発時はプロジェクトルート） |
-| `src/main/store/appState.ts` | 設定の読み書き、レガシー移行、インポート／エクスポート |
-| `src/main/services/thumbnails.ts` | サムネイルの生成とメモリ上のキャッシュ |
-| `src/main/store/thumbnailDiskCache.ts` | サムネイルの保存先とファイル名 |
-| `src/renderer/src/App.tsx` | タブ状態管理 |
-| `src/renderer/src/components/TabBar.tsx` | タブバー UI（ドラッグ&ドロップ並び替え、タブグループ） |
-| `src/renderer/src/state/tabGroups.ts` | タブグループの状態遷移 |
-| `src/renderer/src/components/Sidebar.tsx` | サイドバー（お気に入り、右クリックメニュー） |
-| `src/renderer/src/components/ThumbnailGrid.tsx` | サブフォルダ・ZIP・サムネイル一覧 |
-| `src/renderer/src/components/ImageViewer.tsx` | 画像ビューワー |
-| `src/renderer/src/components/ContextMenu.tsx` | 右クリックメニュー |
+開発の手順（コマンド・構成・ルール）は [CLAUDE.md](./CLAUDE.md) を参照してください。
 
 ## ライセンス
 
