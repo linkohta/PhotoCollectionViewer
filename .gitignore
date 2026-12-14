@@ -37,7 +37,8 @@ desktop.ini
 node_modules/
 out/
 dist/
-release/
+# ルート直下だけに限る（.claude/skills/release/ まで無視されて /release スキルがコミットされていなかったため）
+/release/
 *.tsbuildinfo
 
 # Playwright（E2E）の結果
