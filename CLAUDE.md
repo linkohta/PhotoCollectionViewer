@@ -43,7 +43,7 @@ npm run test:e2e         # E2E（ビルドしてから Playwright で実際の�
 ```
 
 - 画面の操作や表示に関わる変更では `npm run test:e2e` も通す。
-- CI（`.github/workflows/ci.yml`）は PR と `master` への push ごとに、Claude Code の設定の検査（`claude-config`、ubuntu）と、lint・format:check・typecheck・test・build:vite（`check`、windows-latest）、E2E（`e2e`、windows-latest）を実行する。
+- CI は PR と `master` への push ごとに、Claude Code の設定の検査（`.github/workflows/claude-config.yml` の `claude-config`、ubuntu。テンプレートの管理ファイルなので書き換えない）と、lint・format:check・typecheck・test・build:vite（`ci.yml` の `check`、windows-latest）、E2E（`ci.yml` の `e2e`、windows-latest）を実行する。
 - ビルド後、`release/` に electron-builder 製の NSIS インストーラー（`PhotoCollectionViewer-Setup-<バージョン>.exe`。名前は `package.json` の `build.nsis.artifactName`）が生成される。
 
 ### 配布（`.github/workflows/release.yml`）
