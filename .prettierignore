@@ -7,3 +7,5 @@ node_modules
 package-lock.json
 test-results
 playwright-report
+# テンプレートの管理ファイル（.claude/template-files.txt の option 区分の元）。書き換えられないため整形の対象から外す
+.claude/optional/
