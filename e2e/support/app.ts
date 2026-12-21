@@ -10,19 +10,18 @@ import { evaluateInMain } from './mainProcess'
 
 const projectRoot = join(__dirname, '..', '..')
 
-// VS Code's integrated terminal (and other Electron-based tools) export
-// ELECTRON_RUN_AS_NODE, which would start Electron as plain Node, and a stray
-// ELECTRON_RENDERER_URL would make the app load a dev server instead of out/.
+// VS Code のターミナルなど Electron 製のツールは ELECTRON_RUN_AS_NODE を設定していて、
+// そのままだと Electron がただの Node として起動する。ELECTRON_RENDERER_URL が残っていると、
+// アプリが out/ ではなく開発サーバーを読み込む。
 const IGNORED_ENV = new Set(['ELECTRON_RUN_AS_NODE', 'ELECTRON_RENDERER_URL'])
 
-// An uncaught error in the main process would normally show Electron's error
-// dialog, which keeps the app from quitting, so the test would just hang until
-// it times out. Each launched app reports such errors on stderr under this
-// marker instead, and the test fails on them once it is over (see test.ts).
+// メインプロセスで未処理の例外が起きると、通常は Electron のエラーダイアログが出てアプリが
+// 終了しなくなり、テストはタイムアウトまで止まってしまう。そのため、起動したアプリには
+// 例外をこの目印付きで標準エラーへ書き出させ、テストの最後に失敗にする（test.ts を参照）。
 const MAIN_ERROR_MARKER = '[e2e:main-process-error]'
 const mainProcessErrors: string[] = []
 
-// Returns the errors reported since the last call, and forgets them.
+// 前回の呼び出しのあとに報告された例外を返し、記録を空にする。
 export function takeMainProcessErrors(): string[] {
   return mainProcessErrors.splice(0)
 }
@@ -58,8 +57,7 @@ const reportMainProcessErrors = (electronApp: ElectronApplication): Promise<void
     MAIN_ERROR_MARKER
   )
 
-// Starts the built app (npm run build:vite) against the environment's
-// throwaway profile.
+// ビルド済みのアプリ（npm run build:vite）を、使い捨てのプロフィールで起動する。
 export async function launchApp(env: TestEnvironment): Promise<RunningApp> {
   const childEnv: Record<string, string> = {}
   for (const [key, value] of Object.entries(process.env)) {
@@ -78,7 +76,7 @@ export async function launchApp(env: TestEnvironment): Promise<RunningApp> {
   return { electronApp, window }
 }
 
-// Launches the app and waits until the saved tab has been restored.
+// アプリを起動し、保存してあったタブが復元されるまで待つ。
 export async function launchAppAtLibraryRoot(env: TestEnvironment): Promise<RunningApp> {
   const app = await launchApp(env)
   await expect(app.window.locator('.image-count')).toHaveText(ROOT_COUNT_LABEL)

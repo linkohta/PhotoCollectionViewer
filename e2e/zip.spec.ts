@@ -12,7 +12,7 @@ test('extracts a ZIP file next to it and opens its images', async ({ app, env })
 
   await expect(window.locator('.viewer-counter')).toHaveText('1 / 2')
   await expect(window.locator('.viewer-filename')).toContainText('1.png')
-  // photos.zip holds a photos/ folder of its own, which is flattened.
+  // photos.zip の中には同名の photos/ フォルダがあり、平坦化される。
   expect(existsSync(join(env.libraryDir, 'photos', '1.png'))).toBe(true)
 
   await window.keyboard.press('Escape')
