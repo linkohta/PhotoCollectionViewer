@@ -42,6 +42,7 @@
   --color-accent-hover: #5a7cff;
   --color-accent-focus: #5a8cff;
   --color-accent-subtle: #24304f;
+  --color-accent-subtle-hover: #2d3c63;
 
   /* Destructive actions and errors */
   --color-danger: #7a2b2b;

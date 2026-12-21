@@ -1,20 +1,20 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { TabGroup } from '../../../shared/types'
 import { createEmptyTab } from '../types/tab'
-import { tabMenuItems } from './tabMenu'
+import { tabMenuItems, tabMenuLabel } from './tabMenu'
 
 const trips: TabGroup = { id: 'G', name: 'Trips', color: 'blue', collapsed: false }
 const unnamed: TabGroup = { id: 'H', name: ' ', color: 'red', collapsed: false }
 
-const menuFor = (groupId: string | null) => {
+const menuFor = (...groupIds: (string | null)[]) => {
   const deps = {
     groups: [trips, unnamed],
-    actions: { addTabToGroup: vi.fn(), removeTabFromGroup: vi.fn() },
+    actions: { addTabsToGroup: vi.fn(), removeTabsFromGroup: vi.fn() },
     createGroup: vi.fn(),
-    closeTab: vi.fn()
+    closeTabs: vi.fn()
   }
-  const tab = createEmptyTab(groupId)
-  return { ...deps, tab, items: tabMenuItems(tab, deps) }
+  const tabs = groupIds.map((groupId) => createEmptyTab(groupId))
+  return { ...deps, tabIds: tabs.map((tab) => tab.id), items: tabMenuItems(tabs, deps) }
 }
 
 describe('tabMenuItems', () => {
@@ -40,13 +40,37 @@ describe('tabMenuItems', () => {
     ])
   })
 
-  it('runs the action of each item for the tab', () => {
-    const { items, tab, actions, createGroup, closeTab } = menuFor('G')
+  it('offers for several tabs every group they are not all in already', () => {
+    const texts = (...groupIds: (string | null)[]): string[] =>
+      menuFor(...groupIds).items.map((item) => item.text)
+
+    expect(texts('G', null)).toEqual([
+      '新しいグループに追加',
+      'グループ「Trips」に追加',
+      '名前のないグループに追加',
+      'グループから外す',
+      '選択した 2 個のタブを閉じる'
+    ])
+    expect(texts('G', 'G')).not.toContain('グループ「Trips」に追加')
+    expect(texts(null, null)).not.toContain('グループから外す')
+  })
+
+  it('runs the action of each item for all the tabs', () => {
+    const { items, tabIds, actions, createGroup, closeTabs } = menuFor('G', 'G')
     for (const item of items) item.onSelect()
 
     expect(createGroup).toHaveBeenCalledOnce()
-    expect(actions.addTabToGroup).toHaveBeenCalledWith(tab.id, 'H')
-    expect(actions.removeTabFromGroup).toHaveBeenCalledWith(tab.id)
-    expect(closeTab).toHaveBeenCalledOnce()
+    expect(actions.addTabsToGroup).toHaveBeenCalledWith(tabIds, 'H')
+    expect(actions.removeTabsFromGroup).toHaveBeenCalledWith(tabIds)
+    expect(closeTabs).toHaveBeenCalledOnce()
+  })
+})
+
+describe('tabMenuLabel', () => {
+  it('names the tab, or counts them when there are several', () => {
+    const tab = { ...createEmptyTab(), title: 'Albums' }
+
+    expect(tabMenuLabel([tab])).toBe('Albums')
+    expect(tabMenuLabel([tab, createEmptyTab()])).toBe('選択した 2 個のタブ')
   })
 })

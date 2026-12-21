@@ -1,38 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
+import { dragTo, openThreeTabs, pointIn, tabNamed } from './support/tabBar'
 import { expect, test } from './support/test'
-
-type Point = { x: number; y: number }
-
-// A point fraction of the way across the element, halfway down.
-const pointIn = async (locator: Locator, fraction = 0.5): Promise<Point> => {
-  const box = await locator.boundingBox()
-  if (!box) throw new Error('not shown')
-  return { x: box.x + box.width * fraction, y: box.y + box.height / 2 }
-}
-
-// Drags as a user does: presses on from, moves off it a little, moves to the
-// target and lets go.
-const dragTo = async (window: Page, from: Point, to: Point): Promise<void> => {
-  await window.mouse.move(from.x, from.y)
-  await window.mouse.down()
-  await window.mouse.move(from.x + 10, from.y, { steps: 5 })
-  await window.mouse.move(to.x, to.y, { steps: 10 })
-  await window.mouse.up()
-}
-
-const tabNamed = (window: Page, title: string): Locator =>
-  window.locator('.tab-item', { has: window.locator('.tab-title', { hasText: title }) })
-
-// library, Albums and 2024, the last two opened from the library's grid (2024
-// holds only images, so its tab shows the viewer).
-const openThreeTabs = async (window: Page): Promise<void> => {
-  for (const folder of ['Albums', '2024']) {
-    await tabNamed(window, 'library').locator('.tab-label').click()
-    await window.locator('.folder-card', { hasText: folder }).click({ button: 'right' })
-    await window.locator('.context-menu-item', { hasText: '新しいタブで開く' }).click()
-  }
-  await expect(window.locator('.tab-title')).toHaveText(['library', 'Albums', '2024'])
-}
 
 test('makes a group by holding a tab over the middle of another', async ({ app }) => {
   const { window } = app

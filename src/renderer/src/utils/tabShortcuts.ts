@@ -2,7 +2,8 @@ export type TabShortcut = 'closeTab' | 'restoreClosedTab'
 
 type ShortcutKeyEvent = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'>
 
-// The tab keys, as in web browsers: Ctrl+W closes the active tab and
+// The tab keys, as in web browsers: Ctrl+W closes the selected tabs (just the active
+// one, unless more were selected) and
 // Ctrl+Shift+T brings back the last closed one. The app must stop the default
 // of both: unhandled, Ctrl+W reaches Electron's default menu, whose "Close"
 // closes the window - and with it the whole app.

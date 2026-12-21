@@ -30,7 +30,9 @@ export interface DragSourceProps {
 interface UseTabDragAndDropArgs {
   // The element of a group in the tab bar (label and tabs).
   getGroupElement: (groupId: string) => HTMLElement | undefined
-  onMoveTab: (tabId: string, target: TabDropTarget) => void
+  // The dragged tab, or every selected one when it is among them.
+  getDraggedTabIds: (tabId: string) => string[]
+  onMoveTabs: (tabIds: readonly string[], target: TabDropTarget) => void
   onMoveGroup: (groupId: string, target: GroupDropTarget) => void
 }
 
@@ -44,7 +46,8 @@ interface UseTabDragAndDropArgs {
 // right before the drop, so the drop itself always lands where it is let go.)
 export function useTabDragAndDrop({
   getGroupElement,
-  onMoveTab,
+  getDraggedTabIds,
+  onMoveTabs,
   onMoveGroup
 }: UseTabDragAndDropArgs) {
   const [source, setSource] = useState<TabDragSource | null>(null)
@@ -59,7 +62,7 @@ export function useTabDragAndDrop({
   // The last drag event a tab or label handled, so that the list can tell
   // the ones over the gaps between them (around a group's label).
   const handledRef = useRef<Event | null>(null)
-  const argsRef = useLatestRef({ getGroupElement, onMoveTab, onMoveGroup })
+  const argsRef = useLatestRef({ getGroupElement, onMoveTabs, onMoveGroup })
 
   const updateHint = useCallback((next: TabDropHint | null) => {
     if (sameDropHint(hintRef.current, next)) return
@@ -101,7 +104,8 @@ export function useTabDragAndDrop({
   // anywhere else it stops. When the wait is over, the hint turns to 'onto'.
   const trackHold = useCallback(
     (dragged: TabDragSource, tab: TabState, fraction: number): boolean => {
-      const canGroup = dragged.kind === 'tab' && dragged.tabId !== tab.id && tab.groupId === null
+      const canGroup =
+        dragged.kind === 'tab' && !dragged.tabIds.includes(tab.id) && tab.groupId === null
       if (!canGroup || !isOverMiddle(fraction)) {
         stopHolding()
         return false
@@ -144,7 +148,8 @@ export function useTabDragAndDrop({
     }
     return {
       draggable: true,
-      onDragStart: (event) => startDrag(event, { kind: 'tab', tabId: tab.id }, tab.title),
+      onDragStart: (event) =>
+        startDrag(event, { kind: 'tab', tabIds: getDraggedTabIds(tab.id) }, tab.title),
       onDragEnter: over,
       onDragOver: over,
       onDragEnd: finish
@@ -208,7 +213,7 @@ export function useTabDragAndDrop({
         const dragged = sourceRef.current
         const dropped = hintRef.current
         if (dragged?.kind === 'tab' && dropped?.kind === 'tab') {
-          argsRef.current.onMoveTab(dragged.tabId, dropped.target)
+          argsRef.current.onMoveTabs(dragged.tabIds, dropped.target)
         } else if (dragged?.kind === 'group' && dropped?.kind === 'group') {
           argsRef.current.onMoveGroup(dragged.groupId, dropped.target)
         }

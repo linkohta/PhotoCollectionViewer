@@ -89,6 +89,15 @@
   border-bottom: 2px solid var(--color-accent);
 }
 
+/* Selected together with other tabs, the active one included */
+.tab-item.selected {
+  background: var(--color-accent-subtle);
+}
+
+.tab-item.selected:hover {
+  background: var(--color-accent-subtle-hover);
+}
+
 .tab-item.loading .tab-title {
   opacity: 0.7;
 }

@@ -6,11 +6,12 @@ import { useTabWidth } from '../hooks/useTabWidth'
 import { canSaveGroup } from '../state/closedTabs'
 import { findGroup } from '../state/tabGroups'
 import { makesGroup, type GroupDropTarget, type TabDropTarget } from '../state/tabMoves'
-import { findTab } from '../state/tabTransitions'
+import { tabIdsActedOn } from '../state/tabSelection'
 import type { TabState } from '../types/tab'
 import { buildTabBarEntries } from '../utils/tabBarEntries'
+import { tabClickOf, type TabClick } from '../utils/tabClick'
 import { groupDropMark, tabDropMark } from '../utils/tabDrop'
-import { tabMenuItems } from '../utils/tabMenu'
+import { closeTabsText, tabMenuItems, tabMenuLabel } from '../utils/tabMenu'
 import { PopupMenu } from './PopupMenu'
 import { TabGroupLabel } from './TabGroupLabel'
 import { TabGroupPanel } from './TabGroupPanel'
@@ -20,13 +21,15 @@ interface TabBarProps {
   tabs: TabState[]
   groups: TabGroup[]
   activeTabId: string
+  // The active tab, and those selected along with it.
+  selectedTabIds: readonly string[]
   canRestore: boolean
-  onSelectTab: (tabId: string) => void
-  onCloseTab: (tabId: string) => void
+  onSelectTab: (tabId: string, click: TabClick) => void
+  onCloseTabs: (tabIds: readonly string[]) => void
   onNewTab: () => void
   onRestoreClosedTab: () => void
-  // Returns the id of the group made when the tab is dropped onto another.
-  onMoveTab: (tabId: string, target: TabDropTarget) => string
+  // Returns the id of the group made when the tabs are dropped onto another.
+  onMoveTabs: (tabIds: readonly string[], target: TabDropTarget) => string
   onMoveGroup: (groupId: string, target: GroupDropTarget) => void
   groupActions: TabGroupActions
 }
@@ -38,12 +41,13 @@ export function TabBar({
   tabs,
   groups,
   activeTabId,
+  selectedTabIds,
   canRestore,
   onSelectTab,
-  onCloseTab,
+  onCloseTabs,
   onNewTab,
   onRestoreClosedTab,
-  onMoveTab,
+  onMoveTabs,
   onMoveGroup,
   groupActions
 }: TabBarProps): JSX.Element {
@@ -65,32 +69,38 @@ export function TabBar({
 
   const drag = useTabDragAndDrop({
     getGroupElement: (groupId) => groupElements.current.get(groupId),
-    onMoveTab: (tabId, target) => {
-      // A group made by dropping a tab onto another opens its panel, as one
+    getDraggedTabIds: (tabId) => tabIdsActedOn(selectedTabIds, tabId),
+    onMoveTabs: (tabIds, target) => {
+      // A group made by dropping tabs onto another opens its panel, as one
       // made from the menu does.
       const newGroup = makesGroup(tabs, target)
-      const groupId = onMoveTab(tabId, target)
+      const groupId = onMoveTabs(tabIds, target)
       if (newGroup) setGroupPanel({ groupId, isNew: true })
     },
     onMoveGroup
   })
 
-  const renderTab = (tab: TabState): JSX.Element => (
-    <TabItem
-      key={tab.id}
-      tab={tab}
-      isActive={tab.id === activeTabId}
-      isDragging={drag.source?.kind === 'tab' && drag.source.tabId === tab.id}
-      dropMark={tabDropMark(drag.hint, tab.id)}
-      dragProps={drag.tabDragProps(tab)}
-      onSelect={() => onSelectTab(tab.id)}
-      onClose={() => onCloseTab(tab.id)}
-      onContextMenu={(event) => {
-        event.preventDefault()
-        setTabMenu({ tabId: tab.id, x: event.clientX, y: event.clientY })
-      }}
-    />
-  )
+  const renderTab = (tab: TabState): JSX.Element => {
+    const closing = tabIdsActedOn(selectedTabIds, tab.id)
+    return (
+      <TabItem
+        key={tab.id}
+        tab={tab}
+        isActive={tab.id === activeTabId}
+        isSelected={selectedTabIds.length > 1 && selectedTabIds.includes(tab.id)}
+        isDragging={drag.source?.kind === 'tab' && drag.source.tabIds.includes(tab.id)}
+        dropMark={tabDropMark(drag.hint, tab.id)}
+        dragProps={drag.tabDragProps(tab)}
+        closeText={closeTabsText(closing.length)}
+        onSelect={(event) => onSelectTab(tab.id, tabClickOf(event))}
+        onClose={() => onCloseTabs(closing)}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          setTabMenu({ tabId: tab.id, x: event.clientX, y: event.clientY })
+        }}
+      />
+    )
+  }
 
   const renderGroup = (group: TabGroup, groupTabs: TabState[], tabCount: number): JSX.Element => {
     const mark = groupDropMark(drag.hint, group.id)
@@ -117,7 +127,8 @@ export function TabBar({
     )
   }
 
-  const menuTab = tabMenu ? findTab(tabs, tabMenu.tabId) : undefined
+  const menuTabIds = tabMenu ? tabIdsActedOn(selectedTabIds, tabMenu.tabId) : []
+  const menuTabs = tabs.filter((tab) => menuTabIds.includes(tab.id))
   const panelGroup = groupPanel ? findGroup(groups, groupPanel.groupId) : undefined
 
   return (
@@ -146,17 +157,17 @@ export function TabBar({
         +
       </button>
 
-      {tabMenu && menuTab && (
+      {tabMenu && menuTabs.length > 0 && (
         <PopupMenu
           x={tabMenu.x}
           y={tabMenu.y}
-          label={menuTab.title}
-          items={tabMenuItems(menuTab, {
+          label={tabMenuLabel(menuTabs)}
+          items={tabMenuItems(menuTabs, {
             groups: entries.flatMap((entry) => (entry.kind === 'group' ? [entry.group] : [])),
             actions: groupActions,
             createGroup: () =>
-              setGroupPanel({ groupId: groupActions.createGroup(menuTab.id), isNew: true }),
-            closeTab: () => onCloseTab(menuTab.id)
+              setGroupPanel({ groupId: groupActions.createGroup(menuTabIds), isNew: true }),
+            closeTabs: () => onCloseTabs(menuTabIds)
           })}
           onClose={closeTabMenu}
         />
