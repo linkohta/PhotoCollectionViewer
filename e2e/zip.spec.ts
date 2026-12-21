@@ -2,6 +2,7 @@ import { existsSync } from 'fs'
 import { join } from 'path'
 import { launchAppAtLibraryRoot } from './support/app'
 import { updateSettings } from './support/environment'
+import { evaluateInMain } from './support/mainProcess'
 import { expect, test } from './support/test'
 
 test('extracts a ZIP file next to it and opens its images', async ({ app, env }) => {
@@ -31,12 +32,16 @@ test('cancelling "open in new tab" for a ZIP file leaves no new tab', async ({ e
   const { electronApp, window } = await launchAppAtLibraryRoot(env)
   try {
     const answerConfirmation = (response: number): Promise<void> =>
-      electronApp.evaluate(({ dialog }, value) => {
-        dialog.showMessageBox = (async () => ({
-          response: value,
-          checkboxChecked: false
-        })) as typeof dialog.showMessageBox
-      }, response)
+      evaluateInMain(
+        electronApp,
+        ({ dialog }, value) => {
+          dialog.showMessageBox = (async () => ({
+            response: value,
+            checkboxChecked: false
+          })) as typeof dialog.showMessageBox
+        },
+        response
+      )
     const openInNewTab = async (): Promise<void> => {
       await window.locator('.zip-card', { hasText: 'photos.zip' }).click({ button: 'right' })
       await window.locator('.context-menu-item', { hasText: '新しいタブで開く' }).click()

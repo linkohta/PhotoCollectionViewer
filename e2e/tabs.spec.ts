@@ -1,5 +1,6 @@
 import type { ElectronApplication, Page } from '@playwright/test'
 import { ROOT_COUNT_LABEL } from './support/environment'
+import { evaluateInMain } from './support/mainProcess'
 import { expect, test } from './support/test'
 
 // TAB_MIN_WIDTH in src/renderer/src/utils/tabWidth.ts
@@ -22,7 +23,8 @@ const pressInWindow = (
   modifiers: ('control' | 'shift')[],
   repeats = 0
 ): Promise<void> =>
-  electronApp.evaluate(
+  evaluateInMain(
+    electronApp,
     ({ BrowserWindow }, key) => {
       const webContents = BrowserWindow.getAllWindows()[0]!.webContents
       webContents.sendInputEvent({
@@ -57,7 +59,8 @@ test('closes the active tab with Ctrl+W instead of the whole app', async ({ app 
   // The last tab gives way to an empty one; the window stays open.
   await pressInWindow(electronApp, 'W', ['control'])
   await expect(activeTitle).toHaveText('新しいタブ')
-  const windowCount = await electronApp.evaluate(
+  const windowCount = await evaluateInMain(
+    electronApp,
     ({ BrowserWindow }) => BrowserWindow.getAllWindows().length
   )
   expect(windowCount).toBe(1)

@@ -6,6 +6,7 @@ import {
   type Page
 } from '@playwright/test'
 import { ROOT_COUNT_LABEL, type TestEnvironment } from './environment'
+import { evaluateInMain } from './mainProcess'
 
 const projectRoot = join(__dirname, '..', '..')
 
@@ -44,14 +45,18 @@ const collectMainProcessErrors = (electronApp: ElectronApplication): void => {
 }
 
 const reportMainProcessErrors = (electronApp: ElectronApplication): Promise<void> =>
-  electronApp.evaluate((_electron, marker) => {
-    const report = (error: unknown): void => {
-      const text = error instanceof Error ? (error.stack ?? error.message) : String(error)
-      console.error(`${marker} ${text.replace(/\s*\n\s*/g, ' | ')}`)
-    }
-    process.on('uncaughtException', report)
-    process.on('unhandledRejection', report)
-  }, MAIN_ERROR_MARKER)
+  evaluateInMain(
+    electronApp,
+    (_electron, marker) => {
+      const report = (error: unknown): void => {
+        const text = error instanceof Error ? (error.stack ?? error.message) : String(error)
+        console.error(`${marker} ${text.replace(/\s*\n\s*/g, ' | ')}`)
+      }
+      process.on('uncaughtException', report)
+      process.on('unhandledRejection', report)
+    },
+    MAIN_ERROR_MARKER
+  )
 
 // Starts the built app (npm run build:vite) against the environment's
 // throwaway profile.
