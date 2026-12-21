@@ -100,6 +100,29 @@ export const createGroup = (layout: TabLayout, tabId: string, groupId: string): 
   }
 }
 
+// Several tabs at once, given in the order of the tab bar, which they keep.
+
+export const createGroupOf = (
+  layout: TabLayout,
+  tabIds: readonly string[],
+  groupId: string
+): TabLayout => {
+  const [first, ...rest] = tabIds
+  return first === undefined
+    ? layout
+    : addTabsToGroup(createGroup(layout, first, groupId), rest, groupId)
+}
+
+export const addTabsToGroup = (
+  layout: TabLayout,
+  tabIds: readonly string[],
+  groupId: string
+): TabLayout => tabIds.reduce((result, tabId) => addTabToGroup(result, tabId, groupId), layout)
+
+// Last one first: each goes to just after the group, before those already out.
+export const removeTabsFromGroup = (layout: TabLayout, tabIds: readonly string[]): TabLayout =>
+  tabIds.reduceRight(removeTabFromGroup, layout)
+
 // The tabs stay where they are, out of any group.
 export const ungroupTabs = (layout: TabLayout, groupId: string): TabLayout => ({
   ...layout,

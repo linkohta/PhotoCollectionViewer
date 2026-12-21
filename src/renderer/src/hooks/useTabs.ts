@@ -3,17 +3,20 @@ import type { ClosedTab, TabGroupSnapshot } from '../../../shared/types'
 import { isClosedGroup, snapshotTabs } from '../state/closedTabs'
 import type { TabGroupChanges } from '../state/tabGroups'
 import type { GroupDropTarget, TabDropTarget } from '../state/tabMoves'
+import { selectedTabs } from '../state/tabSelection'
 import { findTab } from '../state/tabTransitions'
 import { initialTabsState, tabsReducer } from '../state/tabsReducer'
 import { createEmptyTab, type TabState, type TabUpdater } from '../types/tab'
+import type { TabClick } from '../utils/tabClick'
 import { restoreTabFromSnapshot } from '../utils/restoreTab'
 
-// What the tab bar can do with tab groups.
+// What the tab bar can do with tab groups. tabIds are in the order of the tab
+// bar.
 export interface TabGroupActions {
   // Returns the id of the new group.
-  createGroup: (tabId: string) => string
-  addTabToGroup: (tabId: string, groupId: string) => void
-  removeTabFromGroup: (tabId: string) => void
+  createGroup: (tabIds: readonly string[]) => string
+  addTabsToGroup: (tabIds: readonly string[], groupId: string) => void
+  removeTabsFromGroup: (tabIds: readonly string[]) => void
   updateGroup: (groupId: string, changes: TabGroupChanges) => void
   toggleGroupCollapsed: (groupId: string) => void
   ungroup: (groupId: string) => void
@@ -26,13 +29,18 @@ export interface TabGroupActions {
 }
 
 export function useTabs() {
-  const [{ tabs, groups, activeTabId, closedTabs, savedGroups }, dispatch] = useReducer(
-    tabsReducer,
-    undefined,
-    () => initialTabsState(createEmptyTab())
+  const [state, dispatch] = useReducer(tabsReducer, undefined, () =>
+    initialTabsState(createEmptyTab())
   )
+  const { tabs, groups, activeTabId, alsoSelected, closedTabs, savedGroups } = state
 
   const activeTab = useMemo(() => findTab(tabs, activeTabId) ?? tabs[0]!, [tabs, activeTabId])
+
+  // The active tab, and those selected along with it.
+  const selectedTabIds = useMemo(
+    () => selectedTabs({ tabs, activeTabId, alsoSelected }).map((tab) => tab.id),
+    [tabs, activeTabId, alsoSelected]
+  )
 
   const updateTab = useCallback((tabId: string, updater: TabUpdater) => {
     dispatch({ type: 'update', tabId, updater })
@@ -43,15 +51,15 @@ export function useTabs() {
     return tab
   }, [])
 
-  const selectTab = useCallback((tabId: string) => {
-    dispatch({ type: 'select', tabId })
+  const selectTab = useCallback((tabId: string, click: TabClick) => {
+    dispatch({ type: click, tabId })
   }, [])
 
-  // Returns the id of the group made when the tab is dropped onto a tab
+  // Returns the id of the group made when the tabs are dropped onto a tab
   // outside any group (see makesGroup).
-  const moveTab = useCallback((tabId: string, target: TabDropTarget) => {
+  const moveTabs = useCallback((tabIds: readonly string[], target: TabDropTarget) => {
     const newGroupId = crypto.randomUUID()
-    dispatch({ type: 'moveTab', tabId, target, newGroupId })
+    dispatch({ type: 'moveTabs', tabIds, target, newGroupId })
     return newGroupId
   }, [])
 
@@ -59,8 +67,8 @@ export function useTabs() {
     dispatch({ type: 'moveGroup', groupId, target })
   }, [])
 
-  const closeTab = useCallback((tabId: string) => {
-    dispatch({ type: 'close', tabId, replacement: createEmptyTab() })
+  const closeTabs = useCallback((tabIds: readonly string[]) => {
+    dispatch({ type: 'close', tabIds, replacement: createEmptyTab() })
   }, [])
 
   // Rebuilds the tabs of a closed or saved group (rescanning their folders)
@@ -118,13 +126,13 @@ export function useTabs() {
 
   const groupActions = useMemo<TabGroupActions>(
     () => ({
-      createGroup: (tabId) => {
+      createGroup: (tabIds) => {
         const groupId = crypto.randomUUID()
-        dispatch({ type: 'createGroup', tabId, groupId })
+        dispatch({ type: 'createGroup', tabIds, groupId })
         return groupId
       },
-      addTabToGroup: (tabId, groupId) => dispatch({ type: 'addTabToGroup', tabId, groupId }),
-      removeTabFromGroup: (tabId) => dispatch({ type: 'removeTabFromGroup', tabId }),
+      addTabsToGroup: (tabIds, groupId) => dispatch({ type: 'addTabsToGroup', tabIds, groupId }),
+      removeTabsFromGroup: (tabIds) => dispatch({ type: 'removeTabsFromGroup', tabIds }),
       updateGroup: (groupId, changes) => dispatch({ type: 'updateGroup', groupId, changes }),
       toggleGroupCollapsed: (groupId) => dispatch({ type: 'toggleGroupCollapsed', groupId }),
       ungroup: (groupId) => dispatch({ type: 'ungroup', groupId }),
@@ -142,6 +150,7 @@ export function useTabs() {
     groups,
     activeTabId,
     activeTab,
+    selectedTabIds,
     closedTabs,
     savedGroups,
     openSavedGroup,
@@ -149,9 +158,9 @@ export function useTabs() {
     updateTab,
     addTab,
     selectTab,
-    moveTab,
+    moveTabs,
     moveGroup,
-    closeTab,
+    closeTabs,
     restoreClosedTab,
     restoreSession,
     groupActions

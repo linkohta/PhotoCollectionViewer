@@ -75,6 +75,15 @@ export const closeTab = (state: TabsState, tabId: string, replacement: TabState)
   return { ...state, tabs, groups, activeTabId, closedTabs }
 }
 
+// Closes several tabs, given in the order of the tab bar. The last one goes
+// first, so that Ctrl+Shift+T, which puts tabs back at the end, brings them
+// back in the order they were in.
+export const closeTabs = (
+  state: TabsState,
+  tabIds: readonly string[],
+  replacement: TabState
+): TabsState => tabIds.reduceRight((result, tabId) => closeTab(result, tabId, replacement), state)
+
 // Takes every tab of the group out. The active tab, if it was in the group,
 // gives way as when closing a single tab; an empty replacement takes the
 // place of the last tabs.

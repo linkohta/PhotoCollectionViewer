@@ -24,7 +24,7 @@ const activeTitle = (state: TabsState): string | undefined =>
   state.tabs.find((tab) => tab.id === state.activeTabId)?.title
 
 const close = (state: TabsState, tab: TabState, replacement = createEmptyTab()): TabsState =>
-  tabsReducer(state, { type: 'close', tabId: tab.id, replacement })
+  tabsReducer(state, { type: 'close', tabIds: [tab.id], replacement })
 
 describe('tabsReducer', () => {
   const [a, b, c] = [folderTab('a'), folderTab('b'), folderTab('c')]
@@ -34,6 +34,7 @@ describe('tabsReducer', () => {
       tabs: [a],
       groups: [],
       activeTabId: a.id,
+      alsoSelected: [],
       closedTabs: [],
       savedGroups: []
     })
@@ -60,12 +61,12 @@ describe('tabsReducer', () => {
     expect(titles(state)).toEqual(['a', 'renamed'])
   })
 
-  describe('moveTab', () => {
+  describe('moveTabs', () => {
     const move = (source: TabState, target: TabState, place: 'before' | 'after'): string[] =>
       titles(
         tabsReducer(stateOf([a, b, c], a), {
-          type: 'moveTab',
-          tabId: source.id,
+          type: 'moveTabs',
+          tabIds: [source.id],
           target: { kind: 'tab', tabId: target.id, place },
           newGroupId: 'N'
         })
@@ -81,8 +82,8 @@ describe('tabsReducer', () => {
     it('leaves the state alone when dropped on itself or an unknown tab', () => {
       const state = stateOf([a, b, c], a)
       const onto = (target: TabState): TabsAction => ({
-        type: 'moveTab',
-        tabId: a.id,
+        type: 'moveTabs',
+        tabIds: [a.id],
         target: { kind: 'tab', tabId: target.id, place: 'after' },
         newGroupId: 'N'
       })
@@ -150,7 +151,7 @@ describe('tabsReducer', () => {
     it('gives the same result when run twice on the same state', () => {
       const state = stateOf([a, b], a)
       const before = structuredClone(state)
-      const action: TabsAction = { type: 'close', tabId: a.id, replacement: createEmptyTab() }
+      const action: TabsAction = { type: 'close', tabIds: [a.id], replacement: createEmptyTab() }
 
       const first = tabsReducer(state, action)
       const second = tabsReducer(state, action)
@@ -193,7 +194,7 @@ describe('tabsReducer', () => {
         actions.reduce(tabsReducer, state)
       const changed = run(
         stateOf([a, b], a),
-        { type: 'createGroup', tabId: b.id, groupId: 'N' },
+        { type: 'createGroup', tabIds: [b.id], groupId: 'N' },
         { type: 'updateGroup', groupId: 'N', changes: { name: 'Sea', color: 'cyan' } },
         { type: 'toggleGroupCollapsed', groupId: 'N' }
       )
@@ -207,8 +208,8 @@ describe('tabsReducer', () => {
     })
 
     it('moves a tab into and out of a group', () => {
-      const added = tabsReducer(grouped(), { type: 'addTabToGroup', tabId: b.id, groupId: 'G' })
-      const removed = tabsReducer(added, { type: 'removeTabFromGroup', tabId: g1.id })
+      const added = tabsReducer(grouped(), { type: 'addTabsToGroup', tabIds: [b.id], groupId: 'G' })
+      const removed = tabsReducer(added, { type: 'removeTabsFromGroup', tabIds: [g1.id] })
 
       expect(titles(added)).toEqual(['a', 'g1', 'g2', 'b'])
       expect(titles(removed)).toEqual(['a', 'g2', 'b', 'g1'])
@@ -217,8 +218,8 @@ describe('tabsReducer', () => {
 
     it('drags a tab onto another to make a group, and a group past a tab', () => {
       const grouping = tabsReducer(grouped(), {
-        type: 'moveTab',
-        tabId: b.id,
+        type: 'moveTabs',
+        tabIds: [b.id],
         target: { kind: 'tab', tabId: a.id, place: 'onto' },
         newGroupId: 'N'
       })

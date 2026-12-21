@@ -4,6 +4,7 @@ import { TabBar } from './components/TabBar'
 import { TabContent } from './components/TabContent'
 import { clearImagePreloadCache } from './utils/imagePreload'
 import { installViewerKeyboardListener } from './utils/viewerKeyboard'
+import type { TabClick } from './utils/tabClick'
 import { tabShortcutOf } from './utils/tabShortcuts'
 import { toUserMessage } from './utils/errorMessage'
 import { useTabs } from './hooks/useTabs'
@@ -20,6 +21,7 @@ export default function App(): JSX.Element {
     groups,
     activeTabId,
     activeTab,
+    selectedTabIds,
     closedTabs,
     savedGroups,
     openSavedGroup,
@@ -27,9 +29,9 @@ export default function App(): JSX.Element {
     updateTab,
     addTab,
     selectTab,
-    moveTab,
+    moveTabs,
     moveGroup,
-    closeTab,
+    closeTabs,
     restoreClosedTab,
     restoreSession,
     groupActions
@@ -76,18 +78,19 @@ export default function App(): JSX.Element {
         void restoreClosedTab()
         return
       }
-      // One tab per press: holding Ctrl+W down doesn't close tab after tab.
-      if (!event.repeat) closeTab(activeTabId)
+      // The selected tabs, once per press: holding Ctrl+W down doesn't close
+      // tab after tab.
+      if (!event.repeat) closeTabs(selectedTabIds)
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [activeTabId, closeTab, restoreClosedTab])
+  }, [selectedTabIds, closeTabs, restoreClosedTab])
 
   const handleSelectTab = useCallback(
-    (tabId: string) => {
+    (tabId: string, click: TabClick) => {
       clearImagePreloadCache()
-      selectTab(tabId)
+      selectTab(tabId, click)
       focusMain()
     },
     [selectTab, focusMain]
@@ -147,12 +150,13 @@ export default function App(): JSX.Element {
           tabs={tabs}
           groups={groups}
           activeTabId={activeTabId}
+          selectedTabIds={selectedTabIds}
           canRestore={closedTabs.length > 0}
           onSelectTab={handleSelectTab}
-          onCloseTab={closeTab}
+          onCloseTabs={closeTabs}
           onNewTab={() => addTab()}
           onRestoreClosedTab={() => void restoreClosedTab()}
-          onMoveTab={moveTab}
+          onMoveTabs={moveTabs}
           onMoveGroup={moveGroup}
           groupActions={groupActions}
         />

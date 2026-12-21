@@ -5,7 +5,7 @@ import type { TabLayout } from './tabGroups'
 import {
   makesGroup,
   moveGroup,
-  moveTab,
+  moveTabs,
   type GroupDropTarget,
   type TabDropTarget
 } from './tabMoves'
@@ -33,10 +33,14 @@ const idOf = (layout: TabLayout, title: string): string => {
   return tab.id
 }
 
-describe('moveTab', () => {
-  const move = (title: string, target: (layout: TabLayout) => TabDropTarget): TabLayout => {
+describe('moveTabs', () => {
+  const move = (
+    titles: string | string[],
+    target: (layout: TabLayout) => TabDropTarget
+  ): TabLayout => {
     const layout = sample()
-    return moveTab(layout, idOf(layout, title), target(layout), 'N')
+    const tabIds = [titles].flat().map((title) => idOf(layout, title))
+    return moveTabs(layout, tabIds, target(layout), 'N')
   }
   const besideTab =
     (title: string, place: 'before' | 'after' | 'onto') =>
@@ -88,7 +92,27 @@ describe('moveTab', () => {
     const layout = sample()
     const id = idOf(layout, 'a')
 
-    expect(moveTab(layout, id, { kind: 'tab', tabId: id, place: 'onto' }, 'N')).toBe(layout)
+    expect(moveTabs(layout, [id], { kind: 'tab', tabId: id, place: 'onto' }, 'N')).toBe(layout)
+  })
+
+  it('moves several tabs together, in the order of the tab bar', () => {
+    expect(describeLayout(move(['e', 'a'], besideTab('c', 'before')))).toBe('G:b G:a G:e G:c d')
+    expect(describeLayout(move(['a', 'b'], () => ({ kind: 'end' })))).toBe('G:c d H:e a b')
+
+    const grouped = move(['a', 'e'], besideTab('d', 'onto'))
+    expect(describeLayout(grouped)).toBe('G:b G:c N:d N:a N:e')
+    expect(grouped.groups.map((group) => group.id)).toEqual(['G', 'N'])
+  })
+
+  it('moves tabs into a group along with all the tabs it has', () => {
+    const label = (place: 'before' | 'into') => (): TabDropTarget => ({
+      kind: 'label',
+      groupId: 'G',
+      place
+    })
+
+    expect(describeLayout(move(['b', 'c', 'd'], label('into')))).toBe('a G:b G:c G:d H:e')
+    expect(describeLayout(move(['b', 'c', 'd'], label('before')))).toBe('a G:b G:c d H:e')
   })
 })
 

@@ -4,12 +4,16 @@ import type { TabState } from '../types/tab'
 interface TabItemProps {
   tab: TabState
   isActive: boolean
+  // Selected together with other tabs.
+  isSelected: boolean
   isDragging: boolean
   // Where the dragged tab or group would go, when it is over this tab: a line
   // before or after it, or the tab itself for making a group of the two.
   dropMark: 'before' | 'after' | 'onto' | null
   dragProps: DragSourceProps
-  onSelect: () => void
+  // Of the close button: it may close all the selected tabs.
+  closeText: string
+  onSelect: (event: React.MouseEvent<HTMLButtonElement>) => void
   onClose: () => void
   onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => void
 }
@@ -36,9 +40,11 @@ function ViewerMark(): JSX.Element {
 export function TabItem({
   tab,
   isActive,
+  isSelected,
   isDragging,
   dropMark,
   dragProps,
+  closeText,
   onSelect,
   onClose,
   onContextMenu
@@ -48,7 +54,7 @@ export function TabItem({
 
   return (
     <div
-      className={`tab-item ${isActive ? 'active' : ''} ${tab.loading ? 'loading' : ''} ${isDragging ? 'dragging' : ''} ${dropMark ? `drop-${dropMark}` : ''}`}
+      className={`tab-item ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''} ${tab.loading ? 'loading' : ''} ${isDragging ? 'dragging' : ''} ${dropMark ? `drop-${dropMark}` : ''}`}
       onContextMenu={onContextMenu}
       {...dragProps}
     >
@@ -74,7 +80,7 @@ export function TabItem({
           event.stopPropagation()
           onClose()
         }}
-        title="タブを閉じる"
+        title={closeText}
         aria-label={`${tab.title} を閉じる`}
       >
         ×

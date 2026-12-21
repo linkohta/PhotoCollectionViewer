@@ -7,38 +7,48 @@ import { groupDisplayName } from './tabGroupDisplay'
 interface TabMenuDeps {
   // In the order of the tab bar.
   groups: readonly TabGroup[]
-  actions: Pick<TabGroupActions, 'addTabToGroup' | 'removeTabFromGroup'>
-  // Makes a new group of the tab (and opens its panel).
+  actions: Pick<TabGroupActions, 'addTabsToGroup' | 'removeTabsFromGroup'>
+  // Makes a new group of the tabs (and opens its panel).
   createGroup: () => void
-  closeTab: () => void
+  closeTabs: () => void
 }
+
+export const closeTabsText = (count: number): string =>
+  count > 1 ? `選択した ${count} 個のタブを閉じる` : 'タブを閉じる'
+
+export const tabMenuLabel = (tabs: readonly TabState[]): string =>
+  tabs.length > 1 ? `選択した ${tabs.length} 個のタブ` : (tabs[0]?.title ?? '')
 
 const addToGroupText = (group: TabGroup): string =>
   group.name.trim() ? `グループ「${groupDisplayName(group)}」に追加` : '名前のないグループに追加'
 
-// What the context menu of a tab offers: a new group, every other group,
-// leaving its group, and closing it.
+// What the context menu offers for a tab, or for all the selected ones: a new
+// group, every group they are not all in already, leaving their groups, and
+// closing them.
 export const tabMenuItems = (
-  tab: TabState,
-  { groups, actions, createGroup, closeTab }: TabMenuDeps
-): PopupMenuItem[] => [
-  { key: 'new-group', text: '新しいグループに追加', onSelect: createGroup },
-  ...groups
-    .filter((group) => group.id !== tab.groupId)
-    .map((group) => ({
-      key: `group-${group.id}`,
-      text: addToGroupText(group),
-      color: group.color,
-      onSelect: () => actions.addTabToGroup(tab.id, group.id)
-    })),
-  ...(tab.groupId === null
-    ? []
-    : [
-        {
-          key: 'leave-group',
-          text: 'グループから外す',
-          onSelect: () => actions.removeTabFromGroup(tab.id)
-        }
-      ]),
-  { key: 'close', text: 'タブを閉じる', onSelect: closeTab }
-]
+  tabs: readonly TabState[],
+  { groups, actions, createGroup, closeTabs }: TabMenuDeps
+): PopupMenuItem[] => {
+  const tabIds = tabs.map((tab) => tab.id)
+  return [
+    { key: 'new-group', text: '新しいグループに追加', onSelect: createGroup },
+    ...groups
+      .filter((group) => tabs.some((tab) => tab.groupId !== group.id))
+      .map((group) => ({
+        key: `group-${group.id}`,
+        text: addToGroupText(group),
+        color: group.color,
+        onSelect: () => actions.addTabsToGroup(tabIds, group.id)
+      })),
+    ...(tabs.every((tab) => tab.groupId === null)
+      ? []
+      : [
+          {
+            key: 'leave-group',
+            text: 'グループから外す',
+            onSelect: () => actions.removeTabsFromGroup(tabIds)
+          }
+        ]),
+    { key: 'close', text: closeTabsText(tabs.length), onSelect: closeTabs }
+  ]
+}

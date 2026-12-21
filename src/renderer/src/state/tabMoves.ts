@@ -2,10 +2,10 @@ import type { TabGroup } from '../../../shared/types'
 import type { TabState } from '../types/tab'
 import { lastIndexInGroup, nextGroupColor, withoutEmptyGroups, type TabLayout } from './tabGroups'
 
-// Where a dragged tab is dropped.
+// Where dragged tabs - one, or all the selected ones - are dropped.
 export type TabDropTarget =
   // Next to the tab, in the same group as it. 'onto' a tab outside any group
-  // makes a new group of the two.
+  // makes a new group of it and the dragged ones.
   | { kind: 'tab'; tabId: string; place: 'before' | 'after' | 'onto' }
   // On a group's label: just before the group (outside it), or first in it.
   | { kind: 'label'; groupId: string; place: 'before' | 'into' }
@@ -26,34 +26,40 @@ const insertAt = <T>(items: readonly T[], index: number, ...inserted: T[]): T[] 
   ...items.slice(index)
 ]
 
-// Whether dropping a tab there makes a new group (and so opens its panel).
+// Whether dropping tabs there makes a new group (and so opens its panel).
 export const makesGroup = (tabs: readonly TabState[], target: TabDropTarget): boolean =>
   target.kind === 'tab' &&
   target.place === 'onto' &&
   tabs.find((tab) => tab.id === target.tabId)?.groupId === null
 
-// newGroupId names the group made when the tab is dropped onto a tab outside
-// any group.
-export const moveTab = (
+// The tabs end up next to each other, in the order of the tab bar. newGroupId
+// names the group made when they are dropped onto a tab outside any group.
+export const moveTabs = (
   layout: TabLayout,
-  tabId: string,
+  tabIds: readonly string[],
   target: TabDropTarget,
   newGroupId: string
 ): TabLayout => {
-  const tab = layout.tabs.find((candidate) => candidate.id === tabId)
-  if (!tab || (target.kind === 'tab' && target.tabId === tabId)) return layout
-  const rest = layout.tabs.filter((candidate) => candidate !== tab)
+  const moved = layout.tabs.filter((tab) => tabIds.includes(tab.id))
+  if (moved.length === 0) return layout
+  const rest = layout.tabs.filter((tab) => !tabIds.includes(tab.id))
 
+  const movedInto = (groupId: string | null): TabState[] =>
+    moved.map((tab) => ({ ...tab, groupId }))
   const placeAt = (index: number, groupId: string | null): TabLayout =>
-    withoutEmptyGroups({ ...layout, tabs: insertAt(rest, index, { ...tab, groupId }) })
+    withoutEmptyGroups({ ...layout, tabs: insertAt(rest, index, ...movedInto(groupId)) })
 
   switch (target.kind) {
     case 'end':
       return placeAt(rest.length, null)
     case 'label': {
-      const first = rest.findIndex((candidate) => candidate.groupId === target.groupId)
-      if (first === -1) return layout
-      return placeAt(first, target.place === 'into' ? target.groupId : null)
+      const inGroup = (tab: TabState): boolean => tab.groupId === target.groupId
+      // Dragging every tab of a group before its own label moves nothing, but
+      // tabs from elsewhere dragged along with them can still go into it.
+      if (!(target.place === 'into' ? layout.tabs : rest).some(inGroup)) return layout
+      const first = layout.tabs.findIndex(inGroup)
+      const index = layout.tabs.slice(0, first).filter((tab) => rest.includes(tab)).length
+      return placeAt(index, target.place === 'into' ? target.groupId : null)
     }
     case 'tab': {
       const index = rest.findIndex((candidate) => candidate.id === target.tabId)
@@ -62,8 +68,8 @@ export const moveTab = (
       if (target.place === 'before') return placeAt(index, onto.groupId)
       if (target.place === 'after' || onto.groupId !== null) return placeAt(index + 1, onto.groupId)
 
-      // Onto a tab outside any group: the two become a new group. Its colour
-      // is picked after the dragged tab has left its old group.
+      // Onto a tab outside any group: they become a new group. Its colour is
+      // picked after the dragged tabs have left their old groups.
       const { groups } = withoutEmptyGroups({ ...layout, tabs: rest })
       const group: TabGroup = {
         id: newGroupId,
@@ -76,7 +82,7 @@ export const moveTab = (
       )
       return {
         ...layout,
-        tabs: insertAt(tabs, index + 1, { ...tab, groupId: newGroupId }),
+        tabs: insertAt(tabs, index + 1, ...movedInto(newGroupId)),
         groups: [...groups, group]
       }
     }

@@ -1,24 +1,28 @@
 import type { ClosedTab, TabGroup, TabGroupSnapshot } from '../../../shared/types'
 import type { TabState, TabUpdater } from '../types/tab'
-import { closeGroup, closeTab, readSavedGroups, restoreClosedGroup, saveGroup } from './closedTabs'
+import { closeGroup, closeTabs, readSavedGroups, restoreClosedGroup, saveGroup } from './closedTabs'
 import {
-  addTabToGroup,
-  createGroup,
+  addTabsToGroup,
+  createGroupOf,
   insertTab,
-  removeTabFromGroup,
+  removeTabsFromGroup,
   restoreGroups,
   ungroupTabs,
   updateGroup,
   type TabGroupChanges,
   type TabLayout
 } from './tabGroups'
-import { moveGroup, moveTab, type GroupDropTarget, type TabDropTarget } from './tabMoves'
+import { moveGroup, moveTabs, type GroupDropTarget, type TabDropTarget } from './tabMoves'
+import { selectRange, settleSelection, toggleSelected } from './tabSelection'
 
 export interface TabsState {
   tabs: TabState[]
   // The groups the tabs are in (see tabGroups.ts for the rules they keep).
   groups: TabGroup[]
   activeTabId: string
+  // The tabs selected along with the active one, the last selected one last
+  // (see tabSelection.ts). Not saved in the session.
+  alsoSelected: string[]
   // Most recently closed first, brought back by Ctrl+Shift+T (see
   // closedTabs.ts).
   closedTabs: ClosedTab[]
@@ -28,19 +32,22 @@ export interface TabsState {
 
 // The reducer must stay pure - React runs it twice in development
 // (StrictMode) - so anything new, such as a tab with a fresh random id, comes
-// in with the action instead of being made here.
+// in with the action instead of being made here. tabIds are in the order of the
+// tab bar.
 export type TabsAction =
+  | SelectionAction
   | { type: 'update'; tabId: string; updater: TabUpdater }
   // Goes to the end of its group (tab.groupId) if that exists, or else to the
   // end of the tab bar.
   | { type: 'add'; tab: TabState }
+  // Leaves only this tab selected.
   | { type: 'select'; tabId: string }
-  // Dragged and dropped. newGroupId names the group made by dropping a tab
+  // Dragged and dropped. newGroupId names the group made by dropping them
   // onto a tab outside any group.
-  | { type: 'moveTab'; tabId: string; target: TabDropTarget; newGroupId: string }
+  | { type: 'moveTabs'; tabIds: readonly string[]; target: TabDropTarget; newGroupId: string }
   | { type: 'moveGroup'; groupId: string; target: GroupDropTarget }
   // replacement takes the place of the last tab, so there is always one.
-  | { type: 'close'; tabId: string; replacement: TabState }
+  | { type: 'close'; tabIds: readonly string[]; replacement: TabState }
   | { type: 'closeGroup'; groupId: string; replacement: TabState }
   | { type: 'forgetClosedTab'; entry: ClosedTab }
   | { type: 'saveGroup'; groupId: string; replacement: TabState }
@@ -49,9 +56,9 @@ export type TabsAction =
   // A closed or saved group brought back: the group as it was kept, and its
   // tabs rebuilt. newGroupId is used if its old id has been taken meanwhile.
   | { type: 'restoreGroup'; group: unknown; tabs: TabState[]; newGroupId: string }
-  | { type: 'createGroup'; tabId: string; groupId: string }
-  | { type: 'addTabToGroup'; tabId: string; groupId: string }
-  | { type: 'removeTabFromGroup'; tabId: string }
+  | { type: 'createGroup'; tabIds: readonly string[]; groupId: string }
+  | { type: 'addTabsToGroup'; tabIds: readonly string[]; groupId: string }
+  | { type: 'removeTabsFromGroup'; tabIds: readonly string[] }
   | { type: 'updateGroup'; groupId: string; changes: TabGroupChanges }
   | { type: 'toggleGroupCollapsed'; groupId: string }
   | { type: 'ungroup'; groupId: string }
@@ -66,8 +73,19 @@ export type TabsAction =
       savedGroups: readonly unknown[]
     }
 
+// Ctrl+click and Shift+click on a tab.
+type SelectionAction =
+  { type: 'toggleSelected'; tabId: string } | { type: 'selectRange'; tabId: string }
+
 export function initialTabsState(tab: TabState): TabsState {
-  return { tabs: [tab], groups: [], activeTabId: tab.id, closedTabs: [], savedGroups: [] }
+  return {
+    tabs: [tab],
+    groups: [],
+    activeTabId: tab.id,
+    alsoSelected: [],
+    closedTabs: [],
+    savedGroups: []
+  }
 }
 
 const withLayout = (state: TabsState, { tabs, groups }: TabLayout): TabsState =>
@@ -88,11 +106,23 @@ const restoreSession = (
     tabs,
     groups,
     activeTabId: tabs[activeIndex]!.id,
+    alsoSelected: [],
     ...closed
   }
 }
 
 export function tabsReducer(state: TabsState, action: TabsAction): TabsState {
+  switch (action.type) {
+    case 'toggleSelected':
+      return toggleSelected(state, action.tabId)
+    case 'selectRange':
+      return selectRange(state, action.tabId)
+    default:
+      return settleSelection(state, applyAction(state, action))
+  }
+}
+
+function applyAction(state: TabsState, action: Exclude<TabsAction, SelectionAction>): TabsState {
   switch (action.type) {
     case 'update':
       return {
@@ -102,13 +132,13 @@ export function tabsReducer(state: TabsState, action: TabsAction): TabsState {
     case 'add':
       return { ...withLayout(state, insertTab(state, action.tab)), activeTabId: action.tab.id }
     case 'select':
-      return { ...state, activeTabId: action.tabId }
-    case 'moveTab':
-      return withLayout(state, moveTab(state, action.tabId, action.target, action.newGroupId))
+      return { ...state, activeTabId: action.tabId, alsoSelected: [] }
+    case 'moveTabs':
+      return withLayout(state, moveTabs(state, action.tabIds, action.target, action.newGroupId))
     case 'moveGroup':
       return withLayout(state, moveGroup(state, action.groupId, action.target))
     case 'close':
-      return closeTab(state, action.tabId, action.replacement)
+      return closeTabs(state, action.tabIds, action.replacement)
     case 'closeGroup':
       return closeGroup(state, action.groupId, action.replacement)
     case 'forgetClosedTab':
@@ -126,11 +156,11 @@ export function tabsReducer(state: TabsState, action: TabsAction): TabsState {
     case 'restoreGroup':
       return restoreClosedGroup(state, action.group, action.tabs, action.newGroupId)
     case 'createGroup':
-      return withLayout(state, createGroup(state, action.tabId, action.groupId))
-    case 'addTabToGroup':
-      return withLayout(state, addTabToGroup(state, action.tabId, action.groupId))
-    case 'removeTabFromGroup':
-      return withLayout(state, removeTabFromGroup(state, action.tabId))
+      return withLayout(state, createGroupOf(state, action.tabIds, action.groupId))
+    case 'addTabsToGroup':
+      return withLayout(state, addTabsToGroup(state, action.tabIds, action.groupId))
+    case 'removeTabsFromGroup':
+      return withLayout(state, removeTabsFromGroup(state, action.tabIds))
     case 'updateGroup':
       return {
         ...state,

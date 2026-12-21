@@ -16,7 +16,7 @@ import {
 const group: TabGroup = { id: 'G', name: 'G', color: 'blue', collapsed: false }
 const loose = createEmptyTab()
 const grouped = createEmptyTab('G')
-const dragTab: TabDragSource = { kind: 'tab', tabId: 'dragged' }
+const dragTab: TabDragSource = { kind: 'tab', tabIds: ['dragged'] }
 const dragGroup = (groupId: string): TabDragSource => ({ kind: 'group', groupId })
 
 const at = (fraction: number, rest: Partial<DragPointer> = {}): DragPointer => ({
@@ -61,7 +61,7 @@ describe('dropHintOverTab', () => {
   })
 
   it('offers nothing over the dragged tab itself', () => {
-    expect(dropHintOverTab({ kind: 'tab', tabId: loose.id }, loose, at(0.5))).toBeNull()
+    expect(dropHintOverTab({ kind: 'tab', tabIds: [loose.id] }, loose, at(0.5))).toBeNull()
   })
 
   it('puts a dragged group next to a tab outside any group', () => {

@@ -2,8 +2,10 @@ import type { TabGroup } from '../../../shared/types'
 import type { GroupDropTarget, TabDropTarget } from '../state/tabMoves'
 import type { TabState } from '../types/tab'
 
-// What is being dragged in the tab bar: a tab, or a group by its label.
-export type TabDragSource = { kind: 'tab'; tabId: string } | { kind: 'group'; groupId: string }
+// What is being dragged in the tab bar: a tab (with the other selected ones,
+// if it is selected), or a group by its label.
+export type TabDragSource =
+  { kind: 'tab'; tabIds: readonly string[] } | { kind: 'group'; groupId: string }
 
 // Where the dragged tab or group would be dropped now; the tab bar marks it.
 export type TabDropHint =
@@ -47,7 +49,7 @@ export function dropHintOverTab(
   pointer: DragPointer
 ): TabDropHint | null {
   if (source.kind === 'tab') {
-    if (source.tabId === tab.id) return null
+    if (source.tabIds.includes(tab.id)) return null
     const onto = tab.groupId === null && pointer.heldOverMiddle && isOverMiddle(pointer.fraction)
     return {
       kind: 'tab',
