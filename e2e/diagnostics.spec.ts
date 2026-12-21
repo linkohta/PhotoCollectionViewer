@@ -1,10 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from 'fs'
 import { join } from 'path'
 import { launchAppAtLibraryRoot } from './support/app'
+import { evaluateInMain } from './support/mainProcess'
 import { expect, test } from './support/test'
 import type { TestEnvironment } from './support/environment'
 
-// Development and E2E runs write process-dev.log (see main/diagnostics).
+// 開発時と E2E は process-dev.log に書く（main/diagnostics を参照）。
 const readProcessLog = (env: TestEnvironment): string =>
   readFileSync(join(env.userDataDir, 'logs', 'process-dev.log'), 'utf-8')
 
@@ -23,8 +24,8 @@ test('records the start and the quit of a run in the profile', async ({ env }) =
 })
 
 test('records a crashed renderer and keeps its crash dump', async ({ app, env }) => {
-  // A page of its own, so the app's window keeps working.
-  await app.electronApp.evaluate(({ BrowserWindow }) => {
+  // アプリのウィンドウが動き続けるよう、専用のページをクラッシュさせる。
+  await evaluateInMain(app.electronApp, ({ BrowserWindow }) => {
     const crashing = new BrowserWindow({ show: false })
     void crashing.loadURL('chrome://crash').catch(() => {})
   })

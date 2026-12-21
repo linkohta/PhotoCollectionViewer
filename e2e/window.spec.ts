@@ -1,12 +1,12 @@
 import { join } from 'path'
 import { pathToFileURL } from 'url'
+import { evaluateInMain } from './support/mainProcess'
 import { expect, test } from './support/test'
 
 test('stays on the app when the page tries to navigate to a file', async ({ app, env }) => {
   const { electronApp, window: page } = app
-  // Registered after the app's own listener, so it sees whether that one
-  // cancelled the navigation.
-  await electronApp.evaluate(({ BrowserWindow }) => {
+  // アプリ自身のリスナーのあとに登録するので、アプリがページ遷移を止めたかどうかが分かる。
+  await evaluateInMain(electronApp, ({ BrowserWindow }) => {
     const webContents = BrowserWindow.getAllWindows()[0]!.webContents
     const g = globalThis as unknown as { navigation: Promise<boolean> }
     g.navigation = new Promise((resolve) =>
@@ -14,17 +14,15 @@ test('stays on the app when the page tries to navigate to a file', async ({ app,
     )
   })
 
-  // The same navigation Chromium starts when an image is dropped onto the
-  // window from Explorer.
+  // エクスプローラーから画像をウィンドウへドロップしたときに Chromium が始めるのと同じページ遷移。
   const imageUrl = pathToFileURL(join(env.libraryDir, '01.png')).href
   await page.evaluate((url) => {
     location.href = url
   }, imageUrl)
 
-  // Playwright keeps waiting for the cancelled navigation to finish and holds
-  // back its own clicks and assertions, so the page is checked and clicked
-  // from the main process instead.
-  const result = await electronApp.evaluate(async ({ BrowserWindow }) => {
+  // Playwright は止められたページ遷移の完了を待ち続け、クリックやアサーションを保留する。
+  // そのため、画面の確認とクリックはメインプロセスから行う。
+  const result = await evaluateInMain(electronApp, async ({ BrowserWindow }) => {
     const webContents = BrowserWindow.getAllWindows()[0]!.webContents
     const prevented = await (globalThis as unknown as { navigation: Promise<boolean> }).navigation
     const script = (code: string): Promise<unknown> => webContents.executeJavaScript(code)
@@ -47,13 +45,13 @@ test('stays on the app when the page tries to navigate to a file', async ({ app,
 
   expect(result.prevented).toBe(true)
   expect(result.url).toMatch(/\/out\/renderer\/index\.html$/)
-  // The app still responds: clicking a folder opens it.
+  // アプリは引き続き操作できる（フォルダをクリックすると開く）。
   expect(result.folder).toBe('Albums')
 })
 
 test('opens only web pages in the default browser', async ({ app }) => {
   const { electronApp, window: page } = app
-  await electronApp.evaluate(({ shell }) => {
+  await evaluateInMain(electronApp, ({ shell }) => {
     const g = globalThis as unknown as { opened: string[] }
     g.opened = []
     shell.openExternal = async (url) => void g.opened.push(url)
@@ -65,10 +63,11 @@ test('opens only web pages in the default browser', async ({ app }) => {
     window.open('https://example.com/')
   })
 
-  // The web page is the last one asked for, so once it is there the others
-  // have been handled too.
+  // Web ページは最後に開こうとしたものなので、これが届いていれば、ほかの URL も処理済み。
   await expect
-    .poll(() => electronApp.evaluate(() => (globalThis as unknown as { opened: string[] }).opened))
+    .poll(() =>
+      evaluateInMain(electronApp, () => (globalThis as unknown as { opened: string[] }).opened)
+    )
     .toEqual(['https://example.com/'])
   expect(electronApp.windows()).toHaveLength(1)
 })
