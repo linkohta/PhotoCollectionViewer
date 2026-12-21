@@ -1,15 +1,7 @@
-import type { Page } from '@playwright/test'
 import { launchApp, launchAppAtLibraryRoot } from './support/app'
 import { readSavedSession } from './support/environment'
+import { chooseMenuItem, openTabMenu } from './support/tabBar'
 import { expect, test } from './support/test'
-
-const openTabMenu = async (window: Page, title: string): Promise<void> => {
-  await window.locator('.tab-item', { hasText: title }).click({ button: 'right' })
-  await expect(window.locator('.context-menu')).toBeVisible()
-}
-
-const chooseMenuItem = (window: Page, text: string): Promise<void> =>
-  window.locator('.context-menu-item', { hasText: text }).click()
 
 // Longer than the name box, so typing it scrolls the box (which once closed
 // the panel, as any scroll closes it).

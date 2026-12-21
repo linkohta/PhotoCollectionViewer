@@ -1,10 +1,8 @@
 import type { Page } from '@playwright/test'
 import { launchApp, launchAppAtLibraryRoot } from './support/app'
 import { readSavedSession } from './support/environment'
+import { chooseMenuItem } from './support/tabBar'
 import { expect, test } from './support/test'
-
-const chooseMenuItem = (window: Page, text: string): Promise<void> =>
-  window.locator('.context-menu-item', { hasText: text }).click()
 
 const saveGroup = async (window: Page): Promise<void> => {
   await window.locator('.tab-group-label').click({ button: 'right' })
